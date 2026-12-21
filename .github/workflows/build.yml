@@ -13,7 +13,7 @@ jobs:
   installer:
     runs-on: windows-latest
     outputs:
-      installer_id: ${{ steps.installer.outputs.artifact-id }}
+      payload_id: ${{ steps.payload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,12 +35,26 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload installer artifact
-        id: installer
+        if: github.event_name != 'push' || github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: JumpScreenSetup
           path: installer/out/JumpScreenSetup.exe
           if-no-files-found: error
+
+      # The desktop watcher signs the app binaries before running Inno Setup.
+      - name: Queue Windows packaging inputs
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+        id: payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: certum-jumpscreen-inputs
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            installer/jumpscreen.iss
+            jumpscreen.ico
+            target/release/jumpscreen.exe
 
   release:
     needs: installer
@@ -49,12 +63,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Queue installer for Certum signing
+      - name: Create draft for Certum signing
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ needs.installer.outputs.installer_id }}
+          ARTIFACT_ID: ${{ needs.installer.outputs.payload_id }}
         run: |
           [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --generate-notes \
-            --notes "<!-- certum-v1:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ARTIFACT_ID -->"
+            --notes "<!-- certum-v2:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ARTIFACT_ID -->"
