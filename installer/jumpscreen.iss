@@ -6,7 +6,7 @@
 
 [Setup]
 AppName={#AppName}
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=Jimmyeao
 DefaultDirName={localappdata}\Programs\JumpScreen
 DefaultGroupName={#AppName}
